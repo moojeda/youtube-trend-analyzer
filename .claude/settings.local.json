@@ -1,0 +1,20 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(curl:*)",
+      "Bash(taskkill:*)",
+      "Bash(timeout 10 python:*)",
+      "Bash(python:*)",
+      "Bash(netstat:*)",
+      "Bash(timeout /t 5 /nobreak)",
+      "Bash(findstr:*)",
+      "Bash(powershell \"Stop-Process -Id 7504 -Force\")",
+      "Bash(powershell \"Stop-Process -Id 24880 -Force\")",
+      "Bash(powershell \"Stop-Process -Id 24880 -Force; Stop-Process -Id 34436 -Force; Stop-Process -Id 5344 -Force\")",
+      "Bash(powershell \"Get-Process -Id 24880 | Select-Object Id, ProcessName, Path\")",
+      "Bash(powershell \"Get-Process python -ErrorAction SilentlyContinue | ForEach-Object { Stop-Process -Id $_Id -Force }\")",
+      "Bash(powershell \"Get-Process | Where-Object { $_ProcessName -like ''*python*'' } | Select-Object Id, ProcessName\")",
+      "Bash(powershell \"Stop-Process -Id 17024 -Force; Stop-Process -Id 34828 -Force\")"
+    ]
+  }
+}

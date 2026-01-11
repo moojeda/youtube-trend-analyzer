@@ -1,0 +1,104 @@
+categories:
+  - name: "자기계발"
+    keywords:
+      - "자기계발 shorts"
+      - "성공 습관"
+      - "동기부여"
+      - "마인드셋"
+      - "시간관리"
+      - "생산성"
+    target_channels: []
+    is_active: true
+
+  - name: "재테크"
+    keywords:
+      - "주식 shorts"
+      - "투자 방법"
+      - "부동산 팁"
+      - "재테크 비법"
+      - "돈 버는 방법"
+      - "경제 상식"
+    target_channels: []
+    is_active: true
+
+  - name: "IT/테크"
+    keywords:
+      - "IT 뉴스"
+      - "테크 리뷰"
+      - "AI 소식"
+      - "프로그래밍 팁"
+      - "개발자"
+      - "코딩"
+    target_channels: []
+    is_active: true
+
+  - name: "건강/운동"
+    keywords:
+      - "홈트 shorts"
+      - "다이어트 팁"
+      - "건강 상식"
+      - "운동 루틴"
+      - "헬스"
+      - "스트레칭"
+    target_channels: []
+    is_active: true
+
+  - name: "유머/밈"
+    keywords:
+      - "웃긴 영상"
+      - "밈 shorts"
+      - "유머 모음"
+      - "코미디"
+      - "개그"
+    target_channels: []
+    is_active: true
+
+  - name: "뷰티/패션"
+    keywords:
+      - "메이크업 shorts"
+      - "패션 팁"
+      - "뷰티 추천"
+      - "옷 코디"
+      - "스킨케어"
+    target_channels: []
+    is_active: true
+
+  - name: "요리/먹방"
+    keywords:
+      - "요리 shorts"
+      - "레시피"
+      - "먹방"
+      - "음식 추천"
+      - "간단 요리"
+    target_channels: []
+    is_active: true
+
+  - name: "반려동물"
+    keywords:
+      - "강아지 shorts"
+      - "고양이 shorts"
+      - "펫 영상"
+      - "귀여운 동물"
+      - "반려동물 일상"
+    target_channels: []
+    is_active: true
+
+  - name: "게임"
+    keywords:
+      - "게임 shorts"
+      - "롤 하이라이트"
+      - "게임 팁"
+      - "발로란트"
+      - "모바일게임"
+    target_channels: []
+    is_active: true
+
+  - name: "음악/댄스"
+    keywords:
+      - "댄스 shorts"
+      - "커버 댄스"
+      - "음악 추천"
+      - "노래 shorts"
+      - "춤 챌린지"
+    target_channels: []
+    is_active: true
