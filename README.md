@@ -1,6 +1,6 @@
 # YouTube Shorts Trend Analyzer
 
-YouTube Shorts 트렌드를 자동으로 분석하고, AI 기반 콘텐츠 아이디어를 생성하는 시스템입니다.
+YouTube Shorts 트렌드를 자동으로 분석하고, AI 기반 콘텐츠 아이디어를 생성하는 풀스택 웹 애플리케이션입니다.
 
 ## Features
 
@@ -8,15 +8,19 @@ YouTube Shorts 트렌드를 자동으로 분석하고, AI 기반 콘텐츠 아�
 - **바이럴 조기 감지**: 업로드 24시간 이내 바이럴 가능성 높은 영상 감지
 - **패턴 분석**: 제목, 업로드 타이밍, 영상 길이 등 성공 패턴 분석
 - **AI 콘텐츠 아이디어**: Claude API를 활용한 벤치마킹 아이디어 자동 생성
+- **대시보드 UI**: React 기반 실시간 분석 대시보드
 - **n8n 연동**: 웹훅을 통한 영상 생성 파이프라인 자동화
 
-## Requirements
+## Tech Stack
 
-- Python 3.11+
-- PostgreSQL 15+
-- Redis 7+
-- YouTube Data API Key
-- Anthropic API Key
+| Layer | Technology |
+|-------|------------|
+| **Frontend** | React 19, TypeScript, Vite 7, TailwindCSS 4 |
+| **Backend** | Python 3.11+, FastAPI, SQLAlchemy 2.0 |
+| **Database** | SQLite (개발) / PostgreSQL 15+ (프로덕션) |
+| **AI** | Anthropic Claude API |
+| **External API** | YouTube Data API v3 |
+| **Scheduler** | APScheduler |
 
 ## Quick Start
 
@@ -26,11 +30,15 @@ YouTube Shorts 트렌드를 자동으로 분석하고, AI 기반 콘텐츠 아�
 git clone <repository-url>
 cd youtube-trend-analyzer
 
-# Poetry 사용 (권장)
+# Backend 의존성 설치
 poetry install
-
-# 또는 pip 사용
+# 또는
 pip install -r requirements.txt
+
+# Frontend 의존성 설치
+cd frontend
+npm install
+cd ..
 ```
 
 ### 2. Environment Setup
@@ -39,64 +47,133 @@ pip install -r requirements.txt
 cp .env.example .env
 ```
 
-`.env` 파일을 열고 필수 값을 설정하세요:
+`.env` 파일 설정:
 
 ```env
-# Database
-DATABASE_URL=postgresql+asyncpg://postgres:postgres@localhost:5432/youtube_trends
-REDIS_URL=redis://localhost:6379/0
-
-# API Keys
+# API Keys (필수)
 YOUTUBE_API_KEY=your_youtube_api_key
 ANTHROPIC_API_KEY=your_anthropic_api_key
 
-# Optional: n8n Webhook
+# Database (선택 - 미설정 시 SQLite 사용)
+DATABASE_URL=postgresql+asyncpg://postgres:postgres@localhost:5432/youtube_trends
+REDIS_URL=redis://localhost:6379/0
+
+# n8n Webhook (선택)
 N8N_WEBHOOK_URL=http://your-n8n/webhook/youtube-trends
 ```
 
-### 3. Start Database
-
-```bash
-docker-compose up -d postgres redis
-```
-
-### 4. Initialize Database
+### 3. Initialize Database
 
 ```bash
 python scripts/init_db.py
 python scripts/seed_categories.py
 ```
 
-### 5. Run Application
+### 4. Run Application
 
+**터미널 1 - Backend:**
 ```bash
 python main.py
 ```
 
-서버가 시작되면 http://localhost:8000 에서 접속할 수 있습니다.
+**터미널 2 - Frontend:**
+```bash
+cd frontend
+npm run dev
+```
 
-## API Documentation
+### 5. Access
 
-서버 실행 후 Swagger UI에서 전체 API 문서를 확인할 수 있습니다:
-- Swagger UI: http://localhost:8000/docs
-- ReDoc: http://localhost:8000/redoc
+| Service | URL |
+|---------|-----|
+| **Frontend UI** | http://localhost:5173 |
+| Backend API | http://localhost:8000 |
+| Swagger Docs | http://localhost:8000/docs |
+| ReDoc | http://localhost:8000/redoc |
 
-### Main Endpoints
+## Screenshots
 
+### Dashboard
+- 전체 통계 요약
+- 바이럴 등급 분포 (S/A/B/C/D)
+- 카테고리별 현황
+- Top 바이럴 영상
+
+### Videos
+- 수집된 영상 목록
+- 필터링 (카테고리, 등급, 점수)
+- 정렬 (조회수, 좋아요, 바이럴 점수)
+
+### Categories
+- 카테고리 관리
+- 키워드 설정
+- 수동 수집 트리거
+
+### Ideas
+- AI 생성 콘텐츠 아이디어
+- 카테고리별 아이디어 조회
+- 새 아이디어 생성
+
+## Project Structure
+
+```
+youtube-trend-analyzer/
+├── config/              # 환경 설정
+├── collectors/          # YouTube 데이터 수집
+├── analyzers/           # 바이럴 점수, 패턴 분석
+├── database/            # SQLAlchemy 모델, Repository
+├── api/                 # FastAPI 백엔드
+│   └── routes/          # API 엔드포인트
+├── services/            # 비즈니스 로직
+├── scheduler/           # 백그라운드 작업
+├── frontend/            # React 프론트엔드
+│   └── src/
+│       ├── components/  # UI 컴포넌트
+│       ├── pages/       # 페이지
+│       ├── lib/         # API 클라이언트
+│       └── types/       # TypeScript 타입
+├── tests/               # 테스트
+├── scripts/             # 유틸리티 스크립트
+├── main.py              # 백엔드 엔트리포인트
+└── youtube_trends.db    # SQLite 데이터베이스
+```
+
+## API Endpoints
+
+### Categories
 | Method | Endpoint | Description |
 |--------|----------|-------------|
-| GET | `/api/v1/categories` | 카테고리 목록 조회 |
-| GET | `/api/v1/trends/{category_id}` | 카테고리별 트렌드 영상 |
-| GET | `/api/v1/trends/{category_id}/top` | 상위 N개 트렌드 영상 |
-| GET | `/api/v1/videos/{video_id}` | 영상 상세 정보 |
-| GET | `/api/v1/videos/{video_id}/history` | 영상 성장 히스토리 |
-| GET | `/api/v1/ideas/{category_id}` | AI 생성 콘텐츠 아이디어 |
+| GET | `/api/v1/categories` | 카테고리 목록 |
+| GET | `/api/v1/categories/{id}` | 카테고리 상세 |
+
+### Videos
+| Method | Endpoint | Description |
+|--------|----------|-------------|
+| GET | `/api/v1/videos` | 영상 목록 (필터링, 페이지네이션) |
+| GET | `/api/v1/videos/{video_id}` | 영상 상세 |
+| GET | `/api/v1/videos/{video_id}/history` | 메트릭 히스토리 |
+| GET | `/api/v1/stats` | 대시보드 통계 |
+
+### Trends
+| Method | Endpoint | Description |
+|--------|----------|-------------|
+| GET | `/api/v1/trends/{category_id}` | 카테고리별 트렌드 |
+| GET | `/api/v1/trends/{category_id}/top` | 상위 N개 트렌드 |
+
+### Ideas
+| Method | Endpoint | Description |
+|--------|----------|-------------|
+| GET | `/api/v1/ideas/{category_id}` | AI 아이디어 목록 |
 | POST | `/api/v1/ideas/{category_id}/generate` | 새 아이디어 생성 |
-| GET | `/api/v1/reports/{category_id}/latest` | 최신 분석 리포트 |
+
+### Webhooks
+| Method | Endpoint | Description |
+|--------|----------|-------------|
+| POST | `/api/v1/webhooks/collect` | 수동 수집 트리거 |
 
 ## Viral Score System
 
-바이럴 점수는 다음 공식으로 계산됩니다:
+바이럴 점수 계산 공식:
 
 ```
 viral_score = (views_per_hour × 0.40)
@@ -124,55 +201,6 @@ viral_score = (views_per_hour × 0.40)
 | Metrics Update | 매 12시간 | 기존 영상 메트릭 업데이트 |
 | Daily Report | 매일 09:00 | AI 분석 리포트 생성 |
 
-## Docker Deployment
-
-### Development
-
-```bash
-docker-compose up -d
-```
-
-### Production
-
-```bash
-docker-compose -f docker-compose.yml up -d --build
-```
-
-## Project Structure
-
-```
-youtube-trend-analyzer/
-├── config/
-│   ├── settings.py          # 환경 설정
-│   └── categories.yaml      # 카테고리 정의
-├── collectors/
-│   ├── youtube_api.py       # YouTube API 래퍼
-│   ├── trending_collector.py
-│   └── channel_tracker.py
-├── analyzers/
-│   ├── viral_score.py       # 바이럴 점수 계산
-│   ├── pattern_detector.py  # 패턴 분석
-│   └── ai_analyzer.py       # Claude AI 분석
-├── database/
-│   ├── models.py            # SQLAlchemy 모델
-│   ├── repository.py        # CRUD 작업
-│   └── migrations/          # Alembic 마이그레이션
-├── api/
-│   ├── main.py              # FastAPI 앱
-│   ├── schemas.py           # Pydantic 스키마
-│   └── routes/              # API 엔드포인트
-├── services/
-│   ├── trend_service.py     # 비즈니스 로직
-│   └── notification_service.py
-├── scheduler/
-│   └── jobs.py              # 스케줄 작업
-├── tests/
-├── scripts/
-├── docker-compose.yml
-├── Dockerfile
-└── main.py
-```
-
 ## Development
 
 ### Run Tests
@@ -185,8 +213,13 @@ pytest --cov=. --cov-report=html
 ### Code Formatting
 
 ```bash
+# Backend
 black .
 ruff check --fix .
+
+# Frontend
+cd frontend
+npm run lint
 ```
 
 ### Database Migration
@@ -201,6 +234,66 @@ alembic upgrade head
 # 롤백
 alembic downgrade -1
 ```
+
+### Frontend Build
+
+```bash
+cd frontend
+npm run build      # 프로덕션 빌드
+npm run preview    # 빌드 미리보기
+```
+
+## Docker Deployment
+
+### Development
+
+```bash
+docker-compose up -d
+```
+
+### Production
+
+```bash
+docker-compose -f docker-compose.yml up -d --build
+```
+
+## Configuration
+
+### Vite Proxy 설정
+
+`frontend/vite.config.ts`에서 백엔드 프록시 설정:
+
+```typescript
+server: {
+  proxy: {
+    '/api': {
+      target: 'http://localhost:8000',  // 백엔드 포트
+      changeOrigin: true,
+    },
+  },
+},
+```
+
+### 환경별 설정
+
+| 환경 | Database | API Port | Frontend Port |
+|------|----------|----------|---------------|
+| Development | SQLite | 8000 | 5173 |
+| Production | PostgreSQL | 8000 | 80/443 |
+
+## Troubleshooting
+
+### API 연결 오류
+- `vite.config.ts`의 프록시 포트가 백엔드 포트와 일치하는지 확인
+- 백엔드 서버가 실행 중인지 확인
+
+### 데이터베이스 오류
+- `youtube_trends.db` 파일이 존재하는지 확인
+- `python scripts/init_db.py` 재실행
+
+### YouTube API 할당량 초과
+- `.env`의 `YOUTUBE_API_KEY` 확인
+- YouTube API Console에서 할당량 확인
 
 ## License
 
