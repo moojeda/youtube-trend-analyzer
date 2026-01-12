@@ -113,6 +113,8 @@ class VideoRepository:
         comment_count: int = 0,
         viral_score: Optional[float] = None,
         viral_grade: Optional[str] = None,
+        exposure_score: Optional[float] = None,
+        exposure_grade: Optional[str] = None,
     ) -> Video:
         result = await self.session.execute(
             select(Video).where(Video.video_id == video_id)
@@ -127,6 +129,10 @@ class VideoRepository:
                 video.viral_score = viral_score
             if viral_grade is not None:
                 video.viral_grade = viral_grade
+            if exposure_score is not None:
+                video.exposure_score = exposure_score
+            if exposure_grade is not None:
+                video.exposure_grade = exposure_grade
         else:
             video = Video(
                 video_id=video_id,
@@ -143,6 +149,8 @@ class VideoRepository:
                 comment_count=comment_count,
                 viral_score=viral_score,
                 viral_grade=viral_grade,
+                exposure_score=exposure_score,
+                exposure_grade=exposure_grade,
             )
             self.session.add(video)
 

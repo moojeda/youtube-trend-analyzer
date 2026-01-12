@@ -70,6 +70,7 @@ class Category(Base):
     keywords: Mapped[List[str]] = mapped_column(JSONEncodedList, default=list)
     target_channels: Mapped[List[str]] = mapped_column(JSONEncodedList, default=list)
     is_active: Mapped[bool] = mapped_column(Boolean, default=True)
+    region_code: Mapped[str] = mapped_column(String(2), default="KR")  # ISO 3166-1 alpha-2
     created_at: Mapped[datetime] = mapped_column(
         DateTime, server_default=func.now()
     )
@@ -147,6 +148,8 @@ class Video(Base):
     )
     viral_score: Mapped[Optional[float]] = mapped_column(Float, nullable=True)
     viral_grade: Mapped[Optional[str]] = mapped_column(String(1), nullable=True)  # S/A/B/C/D
+    exposure_score: Mapped[Optional[float]] = mapped_column(Float, nullable=True)  # 노출확률 점수
+    exposure_grade: Mapped[Optional[str]] = mapped_column(String(1), nullable=True)  # S/A/B/C/D
 
     # Relationships
     category: Mapped[Optional["Category"]] = relationship("Category", back_populates="videos")
@@ -160,6 +163,7 @@ class Video(Base):
         Index("ix_videos_category_id", "category_id"),
         Index("ix_videos_published_at", "published_at"),
         Index("ix_videos_viral_score", "viral_score"),
+        Index("ix_videos_exposure_score", "exposure_score"),
     )
 
     @property

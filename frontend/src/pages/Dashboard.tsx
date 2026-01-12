@@ -3,7 +3,7 @@ import { TrendingUp, Video, Star, BarChart3, Info } from "lucide-react"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Badge, GradeBadge } from "@/components/ui/badge"
 import { getCategories, getVideos, getStats } from "@/lib/api"
-import { formatNumber, formatDate } from "@/lib/utils"
+import { formatNumber } from "@/lib/utils"
 import type { Video as VideoType } from "@/types"
 
 function StatCard({

@@ -14,7 +14,14 @@
       "Bash(powershell \"Get-Process -Id 24880 | Select-Object Id, ProcessName, Path\")",
       "Bash(powershell \"Get-Process python -ErrorAction SilentlyContinue | ForEach-Object { Stop-Process -Id $_Id -Force }\")",
       "Bash(powershell \"Get-Process | Where-Object { $_ProcessName -like ''*python*'' } | Select-Object Id, ProcessName\")",
-      "Bash(powershell \"Stop-Process -Id 17024 -Force; Stop-Process -Id 34828 -Force\")"
+      "Bash(powershell \"Stop-Process -Id 17024 -Force; Stop-Process -Id 34828 -Force\")",
+      "Bash(git commit -m \"$\\(cat <<''EOF''\nInitial commit: YouTube Trend Analyzer\n\n- FastAPI backend with SQLAlchemy async support\n- React + TypeScript frontend with shadcn/ui style components\n- Viral score calculation system \\(views/hour, subscriber ratio, engagement\\)\n- Dashboard with stats, grade distribution, top videos\n- Video list with sorting and filtering\n- Category management with individual collection triggers\n- Scheduler for automated data collection\n- YouTube API integration for shorts analysis\n\nCo-Authored-By: Claude Opus 4.5 <noreply@anthropic.com>\nEOF\n\\)\")",
+      "Bash(powershell -Command \"Invoke-RestMethod -Uri ''http://localhost:8000/api/v1/health'' -Method Get | ConvertTo-Json\")",
+      "Bash(tasklist:*)",
+      "Bash(powershell -Command \"\\(Invoke-WebRequest -Uri ''http://localhost:8000/api/v1/health'' -UseBasicParsing -TimeoutSec 5\\).Content\")",
+      "Bash(powershell -Command \"\\(Invoke-WebRequest -Uri ''http://localhost:8000/api/v1/categories'' -UseBasicParsing -TimeoutSec 5\\).Content\")",
+      "Bash(powershell -Command \"\\(Invoke-WebRequest -Uri ''http://localhost:8000/api/v1/stats'' -UseBasicParsing -TimeoutSec 5\\).Content\")",
+      "Bash(git commit -m \"$\\(cat <<''EOF''\ndocs: Update CLAUDE.md and README.md with full project documentation\n\n- Add detailed tech stack \\(Frontend: React 19, Vite 7, TailwindCSS 4\\)\n- Document complete project structure with frontend directory\n- Add Quick Start guide for both backend and frontend\n- Include database models documentation\n- Document all API endpoints \\(categories, videos, trends, ideas, webhooks\\)\n- Add frontend pages documentation \\(Dashboard, Videos, Categories, Ideas\\)\n- Include environment variables setup guide\n- Add development commands for both backend and frontend\n- Document code conventions for backend \\(async/await, repository pattern\\)\n- Document code conventions for frontend \\(TanStack Query, shadcn/ui\\)\n- Add troubleshooting section\n\nCo-Authored-By: Claude Opus 4.5 <noreply@anthropic.com>\nEOF\n\\)\")"
     ]
   }
 }

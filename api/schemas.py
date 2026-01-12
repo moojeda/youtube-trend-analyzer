@@ -11,10 +11,19 @@ class CategoryBase(BaseModel):
     keywords: List[str] = []
     target_channels: List[str] = []
     is_active: bool = True
+    region_code: str = "KR"
 
 
 class CategoryCreate(CategoryBase):
     pass
+
+
+class CategoryUpdate(BaseModel):
+    name: Optional[str] = None
+    keywords: Optional[List[str]] = None
+    target_channels: Optional[List[str]] = None
+    is_active: Optional[bool] = None
+    region_code: Optional[str] = None
 
 
 class CategoryResponse(CategoryBase):

@@ -1,10 +1,32 @@
 import { useState } from "react"
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query"
-import { RefreshCw, Tag, Users, CheckCircle, AlertCircle } from "lucide-react"
+import { RefreshCw, Tag, Users, CheckCircle, AlertCircle, Globe } from "lucide-react"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
-import { getCategories, triggerCollection, getStats } from "@/lib/api"
+import { Select } from "@/components/ui/select"
+import { getCategories, triggerCollection, getStats, updateCategory } from "@/lib/api"
+
+const COUNTRIES = [
+  { code: "KR", name: "한국", flag: "🇰🇷" },
+  { code: "US", name: "미국", flag: "🇺🇸" },
+  { code: "JP", name: "일본", flag: "🇯🇵" },
+  { code: "GB", name: "영국", flag: "🇬🇧" },
+  { code: "DE", name: "독일", flag: "🇩🇪" },
+  { code: "FR", name: "프랑스", flag: "🇫🇷" },
+  { code: "CA", name: "캐나다", flag: "🇨🇦" },
+  { code: "AU", name: "호주", flag: "🇦🇺" },
+  { code: "BR", name: "브라질", flag: "🇧🇷" },
+  { code: "IN", name: "인도", flag: "🇮🇳" },
+  { code: "MX", name: "멕시코", flag: "🇲🇽" },
+  { code: "ES", name: "스페인", flag: "🇪🇸" },
+  { code: "IT", name: "이탈리아", flag: "🇮🇹" },
+  { code: "TW", name: "대만", flag: "🇹🇼" },
+  { code: "VN", name: "베트남", flag: "🇻🇳" },
+  { code: "TH", name: "태국", flag: "🇹🇭" },
+  { code: "ID", name: "인도네시아", flag: "🇮🇩" },
+  { code: "PH", name: "필리핀", flag: "🇵🇭" },
+]
 
 export function Categories() {
   const queryClient = useQueryClient()
@@ -38,7 +60,7 @@ export function Categories() {
       })
       setCollectingId(null)
     },
-    onError: (error, categoryId) => {
+    onError: (_error, categoryId) => {
       setLastResult({
         id: categoryId ?? "all",
         success: false,
@@ -48,9 +70,26 @@ export function Categories() {
     },
   })
 
+  const updateCategoryMutation = useMutation({
+    mutationFn: ({ id, region_code }: { id: number; region_code: string }) =>
+      updateCategory(id, { region_code }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["categories"] })
+    },
+  })
+
   const getCategoryVideoCount = (categoryId: number) => {
     return stats?.category_stats?.find((s) => s.category_id === categoryId)?.count ?? 0
   }
+
+  const getCountryInfo = (code: string) => {
+    return COUNTRIES.find((c) => c.code === code) ?? { code, name: code, flag: "🌐" }
+  }
+
+  const countryOptions = COUNTRIES.map((c) => ({
+    value: c.code,
+    label: `${c.flag} ${c.name}`,
+  }))
 
   return (
     <div className="space-y-6">
@@ -89,6 +128,7 @@ export function Categories() {
             const isCollecting = collectingId === category.id
             const videoCount = getCategoryVideoCount(category.id)
             const result = lastResult?.id === category.id ? lastResult : null
+            const countryInfo = getCountryInfo(category.region_code)
 
             return (
               <Card key={category.id}>
@@ -105,6 +145,25 @@ export function Categories() {
                   </CardDescription>
                 </CardHeader>
                 <CardContent className="space-y-4">
+                  {/* 국가 선택 */}
+                  <div>
+                    <div className="flex items-center gap-2 text-sm font-medium mb-2">
+                      <Globe className="h-4 w-4" />
+                      수집 국가
+                    </div>
+                    <Select
+                      options={countryOptions}
+                      value={category.region_code}
+                      onChange={(e) => {
+                        updateCategoryMutation.mutate({
+                          id: category.id,
+                          region_code: e.target.value,
+                        })
+                      }}
+                      className="w-full"
+                    />
+                  </div>
+
                   <div>
                     <div className="flex items-center gap-2 text-sm font-medium mb-2">
                       <Tag className="h-4 w-4" />
@@ -155,7 +214,7 @@ export function Categories() {
                       ) : (
                         <RefreshCw className="mr-2 h-4 w-4" />
                       )}
-                      이 카테고리 수집
+                      이 카테고리 수집 ({countryInfo.flag} {countryInfo.name})
                     </Button>
                   </div>
                 </CardContent>

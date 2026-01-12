@@ -1,5 +1,5 @@
 import axios from "axios"
-import type { Category, Video, ContentIdea, PaginatedResponse } from "@/types"
+import type { Category, Video, ContentIdea, PaginatedResponse, VideoFilterParams } from "@/types"
 
 const api = axios.create({
   baseURL: "/api/v1",
@@ -19,6 +19,11 @@ export const getCategory = async (id: number): Promise<Category> => {
   return data
 }
 
+export const updateCategory = async (id: number, updates: Partial<Category>): Promise<Category> => {
+  const { data } = await api.patch<Category>(`/categories/${id}`, updates)
+  return data
+}
+
 // Stats
 export interface DashboardStats {
   total_videos: number
@@ -33,15 +38,7 @@ export const getStats = async (): Promise<DashboardStats> => {
 }
 
 // Videos / Trends
-export const getVideos = async (params: {
-  category_id?: number
-  min_score?: number
-  grade?: string
-  sort_by?: string
-  sort_order?: "asc" | "desc"
-  page?: number
-  size?: number
-}): Promise<PaginatedResponse<Video>> => {
+export const getVideos = async (params: VideoFilterParams): Promise<PaginatedResponse<Video>> => {
   const { data } = await api.get<PaginatedResponse<Video>>("/videos", { params })
   return data
 }

@@ -4,6 +4,7 @@ export interface Category {
   keywords: string[]
   target_channels: string[]
   is_active: boolean
+  region_code: string
   created_at: string
   updated_at: string
 }
@@ -24,12 +25,34 @@ export interface Video {
   subscriber_count: number | null
   viral_score: number | null
   viral_grade: string | null
+  exposure_score: number | null
+  exposure_grade: string | null
   engagement_rate: number | null
   views_per_hour: number | null
   category_id: number | null
   collected_at: string
   created_at: string
   updated_at: string
+}
+
+// 필터 파라미터 타입
+export interface VideoFilterParams {
+  category_id?: number
+  min_score?: number
+  grade?: string
+  min_exposure?: number
+  exposure_grade?: string
+  min_subscribers?: number
+  max_subscribers?: number
+  min_views?: number
+  max_views?: number
+  days?: number
+  published_after?: string
+  published_before?: string
+  sort_by?: string
+  sort_order?: "asc" | "desc"
+  page?: number
+  size?: number
 }
 
 export interface TrendSummary {

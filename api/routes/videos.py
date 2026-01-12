@@ -1,14 +1,15 @@
 from typing import List, Optional
+from datetime import datetime, timedelta
 
 from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy import select, desc, nulls_last
+from sqlalchemy import select, desc, nulls_last, and_
 from pydantic import BaseModel
 
 from api.schemas import VideoDetailResponse, VideoHistoryResponse, SnapshotResponse
 from database.connection import get_db
 from database.repository import VideoRepository, VideoSnapshotRepository
-from database.models import Video
+from database.models import Video, Channel
 
 router = APIRouter()
 
@@ -82,6 +83,8 @@ class VideoListItem(BaseModel):
     subscriber_count: Optional[int] = None
     viral_score: Optional[float] = None
     viral_grade: Optional[str] = None
+    exposure_score: Optional[float] = None
+    exposure_grade: Optional[str] = None
     engagement_rate: Optional[float] = None
     views_per_hour: Optional[float] = None
     category_id: Optional[int] = None
@@ -104,37 +107,92 @@ class PaginatedVideos(BaseModel):
 @router.get("/videos")
 async def list_videos(
     category_id: Optional[int] = Query(None),
-    min_score: Optional[float] = Query(None),
-    grade: Optional[str] = Query(None),
-    sort_by: str = Query("view_count", description="Sort field: view_count, like_count, comment_count, viral_score, collected_at"),
+    min_score: Optional[float] = Query(None, description="Minimum viral score"),
+    grade: Optional[str] = Query(None, description="Viral grade filter (S/A/B/C/D)"),
+    # 노출확률 필터
+    min_exposure: Optional[float] = Query(None, description="Minimum exposure score"),
+    exposure_grade: Optional[str] = Query(None, description="Exposure grade filter (S/A/B/C/D)"),
+    # 채널 필터
+    min_subscribers: Optional[int] = Query(None, description="Minimum subscriber count"),
+    max_subscribers: Optional[int] = Query(None, description="Maximum subscriber count"),
+    # 조회수 필터
+    min_views: Optional[int] = Query(None, description="Minimum view count"),
+    max_views: Optional[int] = Query(None, description="Maximum view count"),
+    # 기간 필터
+    days: Optional[int] = Query(None, description="Filter videos from last N days"),
+    published_after: Optional[str] = Query(None, description="Filter videos published after (ISO format)"),
+    published_before: Optional[str] = Query(None, description="Filter videos published before (ISO format)"),
+    # 정렬
+    sort_by: str = Query("view_count", description="Sort field: view_count, like_count, comment_count, viral_score, exposure_score, collected_at, published_at"),
     sort_order: str = Query("desc", description="Sort order: asc, desc"),
     page: int = Query(1, ge=1),
     size: int = Query(20, ge=1, le=100),
     db: AsyncSession = Depends(get_db),
 ):
-    """List videos with filtering and pagination."""
+    """List videos with advanced filtering and pagination."""
     from sqlalchemy.orm import selectinload
     from sqlalchemy import func
     from datetime import datetime as dt
 
     try:
         query = select(Video).options(selectinload(Video.channel))
+        filters = []
 
+        # 기본 필터
         if category_id:
-            query = query.where(Video.category_id == category_id)
+            filters.append(Video.category_id == category_id)
         if min_score:
-            query = query.where(Video.viral_score >= min_score)
+            filters.append(Video.viral_score >= min_score)
         if grade:
-            query = query.where(Video.viral_grade == grade)
+            filters.append(Video.viral_grade == grade)
+
+        # 노출확률 필터
+        if min_exposure:
+            filters.append(Video.exposure_score >= min_exposure)
+        if exposure_grade:
+            filters.append(Video.exposure_grade == exposure_grade)
+
+        # 조회수 필터
+        if min_views:
+            filters.append(Video.view_count >= min_views)
+        if max_views:
+            filters.append(Video.view_count <= max_views)
+
+        # 기간 필터
+        if days:
+            since = dt.utcnow() - timedelta(days=days)
+            filters.append(Video.published_at >= since)
+        if published_after:
+            try:
+                after_dt = dt.fromisoformat(published_after.replace('Z', '+00:00'))
+                filters.append(Video.published_at >= after_dt)
+            except ValueError:
+                pass
+        if published_before:
+            try:
+                before_dt = dt.fromisoformat(published_before.replace('Z', '+00:00'))
+                filters.append(Video.published_at <= before_dt)
+            except ValueError:
+                pass
+
+        # 구독자 필터 (채널 조인 필요)
+        if min_subscribers or max_subscribers:
+            query = query.join(Channel, Video.channel_id == Channel.id, isouter=True)
+            if min_subscribers:
+                filters.append(Channel.subscriber_count >= min_subscribers)
+            if max_subscribers:
+                filters.append(Channel.subscriber_count <= max_subscribers)
+
+        # 필터 적용
+        if filters:
+            query = query.where(and_(*filters))
 
         # Count total
         count_query = select(func.count(Video.id))
-        if category_id:
-            count_query = count_query.where(Video.category_id == category_id)
-        if min_score:
-            count_query = count_query.where(Video.viral_score >= min_score)
-        if grade:
-            count_query = count_query.where(Video.viral_grade == grade)
+        if min_subscribers or max_subscribers:
+            count_query = count_query.join(Channel, Video.channel_id == Channel.id, isouter=True)
+        if filters:
+            count_query = count_query.where(and_(*filters))
 
         total_result = await db.execute(count_query)
         total = total_result.scalar() or 0
@@ -145,7 +203,9 @@ async def list_videos(
             "like_count": Video.like_count,
             "comment_count": Video.comment_count,
             "viral_score": Video.viral_score,
+            "exposure_score": Video.exposure_score,
             "collected_at": Video.collected_at,
+            "published_at": Video.published_at,
         }
         sort_column = sort_column_map.get(sort_by, Video.view_count)
 
@@ -197,6 +257,8 @@ async def list_videos(
                 subscriber_count=subscriber_count,
                 viral_score=float(v.viral_score) if v.viral_score else None,
                 viral_grade=v.viral_grade,
+                exposure_score=float(v.exposure_score) if v.exposure_score else None,
+                exposure_grade=v.exposure_grade,
                 engagement_rate=None,
                 views_per_hour=round(vph, 1),
                 category_id=v.category_id,

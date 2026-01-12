@@ -1,3 +1,4 @@
+/* eslint-disable react-refresh/only-export-components */
 import * as React from "react"
 import { cva, type VariantProps } from "class-variance-authority"
 import { cn } from "@/lib/utils"
@@ -40,4 +41,27 @@ function GradeBadge({ grade }: { grade: string }) {
   return <Badge variant={variant}>{grade}등급</Badge>
 }
 
-export { Badge, badgeVariants, GradeBadge }
+const exposureBadgeVariants = cva(
+  "inline-flex items-center rounded-md border px-2.5 py-0.5 text-xs font-semibold",
+  {
+    variants: {
+      variant: {
+        gradeS: "border-transparent bg-cyan-600 text-white shadow",
+        gradeA: "border-transparent bg-blue-500 text-white shadow",
+        gradeB: "border-transparent bg-teal-500 text-white shadow",
+        gradeC: "border-transparent bg-emerald-500 text-white shadow",
+        gradeD: "border-transparent bg-gray-400 text-white shadow",
+      },
+    },
+    defaultVariants: {
+      variant: "gradeD",
+    },
+  }
+)
+
+function ExposureGradeBadge({ grade }: { grade: string }) {
+  const variant = `grade${grade}` as "gradeS" | "gradeA" | "gradeB" | "gradeC" | "gradeD"
+  return <div className={cn(exposureBadgeVariants({ variant }))}>{grade}</div>
+}
+
+export { Badge, badgeVariants, GradeBadge, ExposureGradeBadge }

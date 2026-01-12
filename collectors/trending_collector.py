@@ -135,11 +135,25 @@ class TrendingCollector:
         category_id: Optional[int] = None,
     ):
         """Save video and channel to database."""
+        # Check if channel exists and has subscriber count
+        existing_channel = await self.channel_repo.get_by_channel_id(video_data["channel_id"])
+        subscriber_count = None
+
+        # Fetch subscriber count if channel is new or has no subscriber data
+        if not existing_channel or not existing_channel.subscriber_count:
+            try:
+                channel_info = await self.youtube_api.get_channel_info(video_data["channel_id"])
+                if channel_info:
+                    subscriber_count = channel_info.get("subscriber_count")
+            except Exception as e:
+                logger.warning("Failed to fetch channel info", channel_id=video_data["channel_id"], error=str(e))
+
         # Get or create channel
         channel = await self.channel_repo.create_or_update(
             channel_id=video_data["channel_id"],
             name=video_data["channel_title"],
             category_id=category_id,
+            subscriber_count=subscriber_count,
         )
 
         # Save video
