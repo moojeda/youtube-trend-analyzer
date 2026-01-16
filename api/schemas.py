@@ -5,6 +5,22 @@ from typing import Any, Dict, List, Optional
 from pydantic import BaseModel, Field
 
 
+# Discovery Filters Schema
+class DiscoveryFilters(BaseModel):
+    """Filters for targeted video discovery."""
+    min_subscribers: Optional[int] = Field(None, description="최소 구독자 수")
+    max_subscribers: Optional[int] = Field(None, description="최대 구독자 수")
+    min_views: Optional[int] = Field(None, description="최소 조회수")
+    max_views: Optional[int] = Field(None, description="최대 조회수")
+    min_likes: Optional[int] = Field(None, description="최소 좋아요 수")
+    min_engagement_rate: Optional[float] = Field(None, description="최소 참여율 (%)")
+    max_days_old: Optional[int] = Field(None, description="업로드 후 최대 일수")
+    max_duration_seconds: Optional[int] = Field(60, description="최대 영상 길이 (초)")
+
+    class Config:
+        extra = "ignore"
+
+
 # Category Schemas
 class CategoryBase(BaseModel):
     name: str
@@ -12,6 +28,7 @@ class CategoryBase(BaseModel):
     target_channels: List[str] = []
     is_active: bool = True
     region_code: str = "KR"
+    discovery_filters: Optional[DiscoveryFilters] = None
 
 
 class CategoryCreate(CategoryBase):
@@ -24,6 +41,7 @@ class CategoryUpdate(BaseModel):
     target_channels: Optional[List[str]] = None
     is_active: Optional[bool] = None
     region_code: Optional[str] = None
+    discovery_filters: Optional[DiscoveryFilters] = None
 
 
 class CategoryResponse(CategoryBase):

@@ -81,7 +81,8 @@ youtube-trend-analyzer/
 ├── scripts/             # 유틸리티 스크립트
 │   ├── init_db.py
 │   ├── seed_categories.py
-│   └── collect_now.py
+│   ├── collect_now.py
+│   └── add_discovery_filters.py  # DB 마이그레이션
 ├── main.py              # 백엔드 엔트리포인트
 └── youtube_trends.db    # SQLite 데이터베이스
 ```
@@ -120,6 +121,7 @@ npm run dev   # 포트 5173
 ### Category
 - 트렌드 분석 카테고리 (자기계발, 재테크 등)
 - keywords, target_channels 포함
+- discovery_filters: 영상 발견 필터 설정 (구독자 수, 조회수, 참여율 등)
 
 ### Channel
 - 추적 중인 YouTube 채널
@@ -137,6 +139,21 @@ npm run dev   # 포트 5173
 ### TrendReport
 - 일일 트렌드 분석 리포트
 - AI 인사이트, 콘텐츠 아이디어 포함
+
+## Discovery Filters
+
+카테고리별로 설정 가능한 영상 발견 필터:
+
+| Filter | Type | Description |
+|--------|------|-------------|
+| min_subscribers | int | 최소 구독자 수 |
+| max_subscribers | int | 최대 구독자 수 |
+| min_views | int | 최소 조회수 |
+| max_views | int | 최대 조회수 |
+| min_likes | int | 최소 좋아요 수 |
+| min_engagement_rate | float | 최소 참여율 (%) |
+| max_days_old | int | 업로드 후 최대 일수 |
+| max_duration_seconds | int | 최대 영상 길이 (초, 기본 60) |
 
 ## Viral Score System
 
@@ -163,10 +180,12 @@ viral_score = (views_per_hour × 0.40)
 - `GET /api/v1/categories/{id}` - 카테고리 상세
 
 ### Videos
-- `GET /api/v1/videos` - 영상 목록 (필터링, 페이지네이션)
+- `GET /api/v1/videos` - 영상 목록 (필터링, 페이지네이션, 구독자 수/비율 정렬)
 - `GET /api/v1/videos/{video_id}` - 영상 상세
 - `GET /api/v1/videos/{video_id}/history` - 메트릭 히스토리
 - `GET /api/v1/stats` - 대시보드 통계
+- `DELETE /api/v1/videos/by-ids` - ID 목록으로 영상 삭제
+- `DELETE /api/v1/videos/by-condition` - 조건별 영상 삭제
 
 ### Trends
 - `GET /api/v1/trends/{category_id}` - 카테고리별 트렌드

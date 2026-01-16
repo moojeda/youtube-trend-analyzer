@@ -1,15 +1,15 @@
 from typing import List, Optional
 from datetime import datetime, timedelta
 
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, Depends, HTTPException, Query, Body
 from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy import select, desc, nulls_last, and_
+from sqlalchemy import select, desc, nulls_last, and_, delete
 from pydantic import BaseModel
 
 from api.schemas import VideoDetailResponse, VideoHistoryResponse, SnapshotResponse
 from database.connection import get_db
 from database.repository import VideoRepository, VideoSnapshotRepository
-from database.models import Video, Channel
+from database.models import Video, VideoSnapshot, Channel
 
 router = APIRouter()
 
@@ -123,7 +123,7 @@ async def list_videos(
     published_after: Optional[str] = Query(None, description="Filter videos published after (ISO format)"),
     published_before: Optional[str] = Query(None, description="Filter videos published before (ISO format)"),
     # 정렬
-    sort_by: str = Query("view_count", description="Sort field: view_count, like_count, comment_count, viral_score, exposure_score, collected_at, published_at"),
+    sort_by: str = Query("view_count", description="Sort field: view_count, like_count, comment_count, viral_score, exposure_score, collected_at, published_at, subscriber_count, subscriber_ratio"),
     sort_order: str = Query("desc", description="Sort order: asc, desc"),
     page: int = Query(1, ge=1),
     size: int = Query(20, ge=1, le=100),
@@ -175,8 +175,12 @@ async def list_videos(
             except ValueError:
                 pass
 
-        # 구독자 필터 (채널 조인 필요)
-        if min_subscribers or max_subscribers:
+        # 구독자 필터 또는 정렬 시 채널 조인 필요
+        needs_channel_join = (
+            min_subscribers or max_subscribers or
+            sort_by in ("subscriber_count", "subscriber_ratio")
+        )
+        if needs_channel_join:
             query = query.join(Channel, Video.channel_id == Channel.id, isouter=True)
             if min_subscribers:
                 filters.append(Channel.subscriber_count >= min_subscribers)
@@ -189,7 +193,7 @@ async def list_videos(
 
         # Count total
         count_query = select(func.count(Video.id))
-        if min_subscribers or max_subscribers:
+        if needs_channel_join:
             count_query = count_query.join(Channel, Video.channel_id == Channel.id, isouter=True)
         if filters:
             count_query = count_query.where(and_(*filters))
@@ -206,13 +210,23 @@ async def list_videos(
             "exposure_score": Video.exposure_score,
             "collected_at": Video.collected_at,
             "published_at": Video.published_at,
+            "subscriber_count": Channel.subscriber_count,
         }
-        sort_column = sort_column_map.get(sort_by, Video.view_count)
 
-        if sort_order == "asc":
-            query = query.order_by(nulls_last(sort_column.asc()))
+        # 특수 정렬: subscriber_ratio (조회수 / 구독자)
+        if sort_by == "subscriber_ratio":
+            # 구독자 대비 조회수 비율로 정렬 (구독자 0인 경우 제외)
+            ratio_expr = (Video.view_count * 100.0 / func.nullif(Channel.subscriber_count, 0))
+            if sort_order == "asc":
+                query = query.order_by(nulls_last(ratio_expr.asc()))
+            else:
+                query = query.order_by(nulls_last(ratio_expr.desc()))
         else:
-            query = query.order_by(nulls_last(sort_column.desc()))
+            sort_column = sort_column_map.get(sort_by, Video.view_count)
+            if sort_order == "asc":
+                query = query.order_by(nulls_last(sort_column.asc()))
+            else:
+                query = query.order_by(nulls_last(sort_column.desc()))
 
         # Get paginated results
         query = query.offset((page - 1) * size).limit(size)
@@ -350,3 +364,192 @@ async def get_video_history(
             for s in snapshots
         ],
     )
+
+
+# ==================== 영상 삭제 API ====================
+
+class DeleteByIdsRequest(BaseModel):
+    video_ids: List[int]
+
+
+class DeleteByConditionRequest(BaseModel):
+    category_id: Optional[int] = None
+    min_subscribers: Optional[int] = None
+    max_subscribers: Optional[int] = None
+    min_views: Optional[int] = None
+    max_views: Optional[int] = None
+    days_old: Optional[int] = None  # N일보다 오래된 영상 삭제
+
+
+class DeleteResponse(BaseModel):
+    success: bool
+    deleted_count: int
+    message: str
+
+
+@router.delete("/videos/all", response_model=DeleteResponse)
+async def delete_all_videos(
+    db: AsyncSession = Depends(get_db),
+):
+    """Delete all videos and their snapshots."""
+    try:
+        # 스냅샷 먼저 삭제
+        await db.execute(delete(VideoSnapshot))
+        # 영상 삭제
+        result = await db.execute(delete(Video))
+        await db.commit()
+
+        return DeleteResponse(
+            success=True,
+            deleted_count=result.rowcount,
+            message=f"전체 {result.rowcount}개 영상이 삭제되었습니다",
+        )
+    except Exception as e:
+        await db.rollback()
+        raise HTTPException(status_code=500, detail=str(e))
+
+
+@router.delete("/videos/by-category/{category_id}", response_model=DeleteResponse)
+async def delete_videos_by_category(
+    category_id: int,
+    db: AsyncSession = Depends(get_db),
+):
+    """Delete all videos in a specific category."""
+    try:
+        # 해당 카테고리 영상 ID 조회
+        video_ids_result = await db.execute(
+            select(Video.id).where(Video.category_id == category_id)
+        )
+        video_ids = [row[0] for row in video_ids_result.fetchall()]
+
+        if not video_ids:
+            return DeleteResponse(
+                success=True,
+                deleted_count=0,
+                message="삭제할 영상이 없습니다",
+            )
+
+        # 스냅샷 삭제
+        await db.execute(
+            delete(VideoSnapshot).where(VideoSnapshot.video_id.in_(video_ids))
+        )
+        # 영상 삭제
+        result = await db.execute(
+            delete(Video).where(Video.category_id == category_id)
+        )
+        await db.commit()
+
+        return DeleteResponse(
+            success=True,
+            deleted_count=result.rowcount,
+            message=f"카테고리 {category_id}의 {result.rowcount}개 영상이 삭제되었습니다",
+        )
+    except Exception as e:
+        await db.rollback()
+        raise HTTPException(status_code=500, detail=str(e))
+
+
+@router.post("/videos/delete-by-ids", response_model=DeleteResponse)
+async def delete_videos_by_ids(
+    request: DeleteByIdsRequest,
+    db: AsyncSession = Depends(get_db),
+):
+    """Delete specific videos by their IDs."""
+    try:
+        if not request.video_ids:
+            return DeleteResponse(
+                success=True,
+                deleted_count=0,
+                message="삭제할 영상이 없습니다",
+            )
+
+        # 스냅샷 삭제
+        await db.execute(
+            delete(VideoSnapshot).where(VideoSnapshot.video_id.in_(request.video_ids))
+        )
+        # 영상 삭제
+        result = await db.execute(
+            delete(Video).where(Video.id.in_(request.video_ids))
+        )
+        await db.commit()
+
+        return DeleteResponse(
+            success=True,
+            deleted_count=result.rowcount,
+            message=f"{result.rowcount}개 영상이 삭제되었습니다",
+        )
+    except Exception as e:
+        await db.rollback()
+        raise HTTPException(status_code=500, detail=str(e))
+
+
+@router.post("/videos/delete-by-condition", response_model=DeleteResponse)
+async def delete_videos_by_condition(
+    request: DeleteByConditionRequest,
+    db: AsyncSession = Depends(get_db),
+):
+    """Delete videos matching specific conditions."""
+    from datetime import datetime as dt
+
+    try:
+        # 조건에 맞는 영상 ID 조회
+        query = select(Video.id)
+        filters = []
+
+        if request.category_id:
+            filters.append(Video.category_id == request.category_id)
+
+        if request.min_views:
+            filters.append(Video.view_count >= request.min_views)
+
+        if request.max_views:
+            filters.append(Video.view_count <= request.max_views)
+
+        if request.days_old:
+            cutoff = dt.utcnow() - timedelta(days=request.days_old)
+            filters.append(Video.published_at < cutoff)
+
+        # 구독자 필터 (채널 조인 필요)
+        if request.min_subscribers or request.max_subscribers:
+            query = query.join(Channel, Video.channel_id == Channel.id, isouter=True)
+            if request.min_subscribers:
+                filters.append(Channel.subscriber_count >= request.min_subscribers)
+            if request.max_subscribers:
+                filters.append(Channel.subscriber_count <= request.max_subscribers)
+
+        if not filters:
+            return DeleteResponse(
+                success=False,
+                deleted_count=0,
+                message="삭제 조건을 하나 이상 지정해주세요",
+            )
+
+        query = query.where(and_(*filters))
+        video_ids_result = await db.execute(query)
+        video_ids = [row[0] for row in video_ids_result.fetchall()]
+
+        if not video_ids:
+            return DeleteResponse(
+                success=True,
+                deleted_count=0,
+                message="조건에 맞는 영상이 없습니다",
+            )
+
+        # 스냅샷 삭제
+        await db.execute(
+            delete(VideoSnapshot).where(VideoSnapshot.video_id.in_(video_ids))
+        )
+        # 영상 삭제
+        result = await db.execute(
+            delete(Video).where(Video.id.in_(video_ids))
+        )
+        await db.commit()
+
+        return DeleteResponse(
+            success=True,
+            deleted_count=result.rowcount,
+            message=f"조건에 맞는 {result.rowcount}개 영상이 삭제되었습니다",
+        )
+    except Exception as e:
+        await db.rollback()
+        raise HTTPException(status_code=500, detail=str(e))

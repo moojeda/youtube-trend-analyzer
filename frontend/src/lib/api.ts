@@ -76,4 +76,40 @@ export const triggerCollection = async (categoryId?: number) => {
   return data
 }
 
+// Video deletion APIs
+export interface DeleteResponse {
+  success: boolean
+  deleted_count: number
+  message: string
+}
+
+export interface DeleteByConditionRequest {
+  category_id?: number
+  min_subscribers?: number
+  max_subscribers?: number
+  min_views?: number
+  max_views?: number
+  days_old?: number
+}
+
+export const deleteAllVideos = async (): Promise<DeleteResponse> => {
+  const { data } = await api.delete<DeleteResponse>("/videos/all")
+  return data
+}
+
+export const deleteVideosByCategory = async (categoryId: number): Promise<DeleteResponse> => {
+  const { data } = await api.delete<DeleteResponse>(`/videos/by-category/${categoryId}`)
+  return data
+}
+
+export const deleteVideosByIds = async (videoIds: number[]): Promise<DeleteResponse> => {
+  const { data } = await api.post<DeleteResponse>("/videos/delete-by-ids", { video_ids: videoIds })
+  return data
+}
+
+export const deleteVideosByCondition = async (request: DeleteByConditionRequest): Promise<DeleteResponse> => {
+  const { data } = await api.post<DeleteResponse>("/videos/delete-by-condition", request)
+  return data
+}
+
 export default api

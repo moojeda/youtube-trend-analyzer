@@ -83,6 +83,8 @@ async def update_category(
         category.is_active = category_data.is_active
     if category_data.region_code is not None:
         category.region_code = category_data.region_code
+    if category_data.discovery_filters is not None:
+        category.discovery_filters = category_data.discovery_filters.model_dump()
 
     await db.commit()
     await db.refresh(category)

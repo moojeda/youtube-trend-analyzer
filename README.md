@@ -5,10 +5,13 @@ YouTube Shorts 트렌드를 자동으로 분석하고, AI 기반 콘텐츠 아�
 ## Features
 
 - **다중 카테고리 모니터링**: 자기계발, 재테크, IT/테크 등 10개 이상 카테고리 동시 추적
+- **Discovery Filters**: 카테고리별 구독자 수, 조회수, 참여율 등 세밀한 필터링
 - **바이럴 조기 감지**: 업로드 24시간 이내 바이럴 가능성 높은 영상 감지
+- **구독자 대비 조회수 분석**: 소규모 채널의 바이럴 영상 발굴
 - **패턴 분석**: 제목, 업로드 타이밍, 영상 길이 등 성공 패턴 분석
 - **AI 콘텐츠 아이디어**: Claude API를 활용한 벤치마킹 아이디어 자동 생성
 - **대시보드 UI**: React 기반 실시간 분석 대시보드
+- **영상 일괄 관리**: 조건별 영상 삭제 및 필터링
 - **n8n 연동**: 웹훅을 통한 영상 생성 파이프라인 자동화
 
 ## Tech Stack
@@ -149,10 +152,12 @@ youtube-trend-analyzer/
 ### Videos
 | Method | Endpoint | Description |
 |--------|----------|-------------|
-| GET | `/api/v1/videos` | 영상 목록 (필터링, 페이지네이션) |
+| GET | `/api/v1/videos` | 영상 목록 (필터링, 구독자 수/비율 정렬) |
 | GET | `/api/v1/videos/{video_id}` | 영상 상세 |
 | GET | `/api/v1/videos/{video_id}/history` | 메트릭 히스토리 |
 | GET | `/api/v1/stats` | 대시보드 통계 |
+| DELETE | `/api/v1/videos/by-ids` | ID 목록으로 영상 삭제 |
+| DELETE | `/api/v1/videos/by-condition` | 조건별 영상 삭제 |
 
 ### Trends
 | Method | Endpoint | Description |
@@ -170,6 +175,23 @@ youtube-trend-analyzer/
 | Method | Endpoint | Description |
 |--------|----------|-------------|
 | POST | `/api/v1/webhooks/collect` | 수동 수집 트리거 |
+
+## Discovery Filters
+
+카테고리별로 설정 가능한 영상 발견 필터:
+
+| Filter | Type | Description |
+|--------|------|-------------|
+| min_subscribers | int | 최소 구독자 수 |
+| max_subscribers | int | 최대 구독자 수 |
+| min_views | int | 최소 조회수 |
+| max_views | int | 최대 조회수 |
+| min_likes | int | 최소 좋아요 수 |
+| min_engagement_rate | float | 최소 참여율 (%) |
+| max_days_old | int | 업로드 후 최대 일수 |
+| max_duration_seconds | int | 최대 영상 길이 (초) |
+
+소규모 채널 (10만 이하)에서 바이럴 영상을 찾거나, 특정 조건에 맞는 영상만 수집할 때 유용합니다.
 
 ## Viral Score System
 

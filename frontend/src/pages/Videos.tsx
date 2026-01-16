@@ -1,6 +1,6 @@
 import { useState } from "react"
-import { useQuery } from "@tanstack/react-query"
-import { ExternalLink, Play, ThumbsUp, ChevronUp, ChevronDown, Info, Users } from "lucide-react"
+import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query"
+import { ExternalLink, Play, ThumbsUp, ChevronUp, ChevronDown, Info, Users, Trash2, Settings2, AlertTriangle, CheckSquare, Square } from "lucide-react"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { GradeBadge, ExposureGradeBadge } from "@/components/ui/badge"
@@ -13,10 +13,10 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table"
-import { getCategories, getVideos } from "@/lib/api"
-import { formatNumber, formatRelativeDate } from "@/lib/utils"
+import { getCategories, getVideos, deleteAllVideos, deleteVideosByCategory, deleteVideosByIds, deleteVideosByCondition, type DeleteByConditionRequest } from "@/lib/api"
+import { formatNumber, formatRelativeDate, formatCompactDate } from "@/lib/utils"
 
-type SortField = "view_count" | "like_count" | "comment_count" | "viral_score" | "exposure_score" | "collected_at" | "published_at"
+type SortField = "view_count" | "like_count" | "comment_count" | "viral_score" | "exposure_score" | "collected_at" | "published_at" | "subscriber_count" | "subscriber_ratio"
 type SortOrder = "asc" | "desc"
 
 function SortableHeader({
@@ -58,6 +58,7 @@ function SortableHeader({
 }
 
 export function Videos() {
+  const queryClient = useQueryClient()
   const [categoryId, setCategoryId] = useState<number | undefined>()
   const [minScore, setMinScore] = useState<number | undefined>()
   const [grade, setGrade] = useState<string | undefined>()
@@ -72,9 +73,48 @@ export function Videos() {
   const [page, setPage] = useState(1)
   const pageSize = 20
 
+  // 영상 관리 관련 상태
+  const [showManagement, setShowManagement] = useState(false)
+  const [selectedIds, setSelectedIds] = useState<Set<number>>(new Set())
+  const [deleteConfirm, setDeleteConfirm] = useState<string | null>(null)
+  const [deleteCategoryId, setDeleteCategoryId] = useState<number | undefined>()
+  const [deleteCondition, setDeleteCondition] = useState<DeleteByConditionRequest>({})
+
   const { data: categories } = useQuery({
     queryKey: ["categories"],
     queryFn: getCategories,
+  })
+
+  // 삭제 뮤테이션
+  const deleteMutation = useMutation({
+    mutationFn: async (type: string) => {
+      switch (type) {
+        case "all":
+          return deleteAllVideos()
+        case "category":
+          if (!deleteCategoryId) throw new Error("카테고리를 선택해주세요")
+          return deleteVideosByCategory(deleteCategoryId)
+        case "selected":
+          if (selectedIds.size === 0) throw new Error("선택된 영상이 없습니다")
+          return deleteVideosByIds(Array.from(selectedIds))
+        case "condition":
+          return deleteVideosByCondition(deleteCondition)
+        default:
+          throw new Error("잘못된 삭제 유형")
+      }
+    },
+    onSuccess: (data) => {
+      alert(data.message)
+      queryClient.invalidateQueries({ queryKey: ["videos"] })
+      queryClient.invalidateQueries({ queryKey: ["stats"] })
+      setSelectedIds(new Set())
+      setDeleteConfirm(null)
+      setDeleteCondition({})
+    },
+    onError: (error: Error) => {
+      alert(`삭제 실패: ${error.message}`)
+      setDeleteConfirm(null)
+    },
   })
 
   const { data: videosData, isLoading } = useQuery({
@@ -118,6 +158,43 @@ export function Videos() {
     setMaxViews(undefined)
     setDays(undefined)
     setPage(1)
+  }
+
+  // 선택 관련 함수
+  const toggleSelect = (id: number) => {
+    setSelectedIds((prev) => {
+      const next = new Set(prev)
+      if (next.has(id)) {
+        next.delete(id)
+      } else {
+        next.add(id)
+      }
+      return next
+    })
+  }
+
+  const toggleSelectAll = () => {
+    if (!videosData) return
+    const currentPageIds = videosData.items.map((v) => v.id)
+    const allSelected = currentPageIds.every((id) => selectedIds.has(id))
+
+    setSelectedIds((prev) => {
+      const next = new Set(prev)
+      if (allSelected) {
+        currentPageIds.forEach((id) => next.delete(id))
+      } else {
+        currentPageIds.forEach((id) => next.add(id))
+      }
+      return next
+    })
+  }
+
+  const handleDeleteConfirm = (type: string) => {
+    if (deleteConfirm === type) {
+      deleteMutation.mutate(type)
+    } else {
+      setDeleteConfirm(type)
+    }
   }
 
   const categoryOptions = [
@@ -211,10 +288,168 @@ export function Videos() {
 
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="text-3xl font-bold">트렌드 영상</h1>
-        <p className="text-muted-foreground">수집된 YouTube Shorts 영상 목록</p>
+      <div className="flex items-center justify-between">
+        <div>
+          <h1 className="text-3xl font-bold">트렌드 영상</h1>
+          <p className="text-muted-foreground">수집된 YouTube Shorts 영상 목록</p>
+        </div>
+        <Button
+          variant={showManagement ? "default" : "outline"}
+          size="sm"
+          onClick={() => setShowManagement(!showManagement)}
+          className="gap-2"
+        >
+          <Settings2 className="h-4 w-4" />
+          영상 관리
+        </Button>
       </div>
+
+      {/* 영상 관리 패널 */}
+      {showManagement && (
+        <Card className="border-orange-200 bg-orange-50/50">
+          <CardHeader className="pb-3">
+            <div className="flex items-center gap-2">
+              <Trash2 className="h-5 w-5 text-orange-600" />
+              <CardTitle className="text-lg text-orange-800">영상 정리</CardTitle>
+            </div>
+          </CardHeader>
+          <CardContent className="space-y-4">
+            {/* 삭제 확인 경고 */}
+            {deleteConfirm && (
+              <div className="flex items-center gap-2 p-3 rounded-lg bg-red-100 border border-red-200">
+                <AlertTriangle className="h-5 w-5 text-red-600" />
+                <span className="text-sm text-red-800 flex-1">
+                  정말 삭제하시겠습니까? 같은 버튼을 다시 클릭하면 삭제됩니다.
+                </span>
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => setDeleteConfirm(null)}
+                  className="text-red-600 hover:text-red-800"
+                >
+                  취소
+                </Button>
+              </div>
+            )}
+
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+              {/* 전체 삭제 */}
+              <div className="p-4 rounded-lg border bg-white space-y-2">
+                <h4 className="font-medium text-sm">전체 삭제</h4>
+                <p className="text-xs text-muted-foreground">모든 영상을 삭제합니다</p>
+                <Button
+                  variant={deleteConfirm === "all" ? "destructive" : "outline"}
+                  size="sm"
+                  className="w-full"
+                  onClick={() => handleDeleteConfirm("all")}
+                  disabled={deleteMutation.isPending}
+                >
+                  {deleteConfirm === "all" ? "확인 - 전체 삭제" : "전체 삭제"}
+                </Button>
+              </div>
+
+              {/* 카테고리별 삭제 */}
+              <div className="p-4 rounded-lg border bg-white space-y-2">
+                <h4 className="font-medium text-sm">카테고리별 삭제</h4>
+                <Select
+                  options={[
+                    { value: "", label: "카테고리 선택" },
+                    ...(categories?.map((c) => ({ value: c.id, label: c.name })) ?? []),
+                  ]}
+                  value={deleteCategoryId ?? ""}
+                  onChange={(e) => setDeleteCategoryId(e.target.value ? Number(e.target.value) : undefined)}
+                />
+                <Button
+                  variant={deleteConfirm === "category" ? "destructive" : "outline"}
+                  size="sm"
+                  className="w-full"
+                  onClick={() => handleDeleteConfirm("category")}
+                  disabled={deleteMutation.isPending || !deleteCategoryId}
+                >
+                  {deleteConfirm === "category" ? "확인 - 삭제" : "카테고리 삭제"}
+                </Button>
+              </div>
+
+              {/* 선택 삭제 */}
+              <div className="p-4 rounded-lg border bg-white space-y-2">
+                <h4 className="font-medium text-sm">선택 삭제</h4>
+                <p className="text-xs text-muted-foreground">
+                  {selectedIds.size > 0
+                    ? `${selectedIds.size}개 선택됨`
+                    : "목록에서 영상을 선택하세요"}
+                </p>
+                <Button
+                  variant={deleteConfirm === "selected" ? "destructive" : "outline"}
+                  size="sm"
+                  className="w-full"
+                  onClick={() => handleDeleteConfirm("selected")}
+                  disabled={deleteMutation.isPending || selectedIds.size === 0}
+                >
+                  {deleteConfirm === "selected" ? `확인 - ${selectedIds.size}개 삭제` : "선택 삭제"}
+                </Button>
+              </div>
+
+              {/* 조건별 삭제 */}
+              <div className="p-4 rounded-lg border bg-white space-y-2">
+                <h4 className="font-medium text-sm">조건별 삭제</h4>
+                <div className="space-y-1">
+                  <Select
+                    options={[
+                      { value: "", label: "수집 후 경과일" },
+                      { value: "7", label: "7일 이상 지난 영상" },
+                      { value: "14", label: "14일 이상 지난 영상" },
+                      { value: "30", label: "30일 이상 지난 영상" },
+                    ]}
+                    value={deleteCondition.days_old?.toString() ?? ""}
+                    onChange={(e) =>
+                      setDeleteCondition((prev) => ({
+                        ...prev,
+                        days_old: e.target.value ? Number(e.target.value) : undefined,
+                      }))
+                    }
+                  />
+                  <Select
+                    options={[
+                      { value: "", label: "조회수 범위" },
+                      { value: "0-1000", label: "1천 미만" },
+                      { value: "0-10000", label: "1만 미만" },
+                    ]}
+                    value={
+                      deleteCondition.max_views
+                        ? `0-${deleteCondition.max_views}`
+                        : ""
+                    }
+                    onChange={(e) => {
+                      if (!e.target.value) {
+                        setDeleteCondition((prev) => ({ ...prev, min_views: undefined, max_views: undefined }))
+                      } else {
+                        const [min, max] = e.target.value.split("-")
+                        setDeleteCondition((prev) => ({
+                          ...prev,
+                          min_views: min ? Number(min) : undefined,
+                          max_views: max ? Number(max) : undefined,
+                        }))
+                      }
+                    }}
+                  />
+                </div>
+                <Button
+                  variant={deleteConfirm === "condition" ? "destructive" : "outline"}
+                  size="sm"
+                  className="w-full"
+                  onClick={() => handleDeleteConfirm("condition")}
+                  disabled={
+                    deleteMutation.isPending ||
+                    (!deleteCondition.days_old && !deleteCondition.max_views)
+                  }
+                >
+                  {deleteConfirm === "condition" ? "확인 - 조건 삭제" : "조건 삭제"}
+                </Button>
+              </div>
+            </div>
+          </CardContent>
+        </Card>
+      )}
 
       <Card>
         <CardHeader>
@@ -313,12 +548,41 @@ export function Videos() {
               <Table>
                 <TableHeader>
                   <TableRow>
+                    {showManagement && (
+                      <TableHead className="w-10">
+                        <button
+                          onClick={toggleSelectAll}
+                          className="flex items-center justify-center hover:text-primary"
+                        >
+                          {videosData?.items.every((v) => selectedIds.has(v.id)) ? (
+                            <CheckSquare className="h-4 w-4" />
+                          ) : (
+                            <Square className="h-4 w-4" />
+                          )}
+                        </button>
+                      </TableHead>
+                    )}
                     <TableHead className="w-[280px]">영상</TableHead>
                     <TableHead>채널</TableHead>
-                    <TableHead className="text-right">구독자</TableHead>
+                    <TableHead>카테고리</TableHead>
+                    <SortableHeader
+                      field="subscriber_count"
+                      label="구독자"
+                      currentSort={sortBy}
+                      currentOrder={sortOrder}
+                      onSort={handleSort}
+                      align="right"
+                    />
                     <SortableHeader
                       field="published_at"
-                      label="업로드"
+                      label="업로드일"
+                      currentSort={sortBy}
+                      currentOrder={sortOrder}
+                      onSort={handleSort}
+                    />
+                    <SortableHeader
+                      field="collected_at"
+                      label="수집일"
                       currentSort={sortBy}
                       currentOrder={sortOrder}
                       onSort={handleSort}
@@ -331,9 +595,16 @@ export function Videos() {
                       onSort={handleSort}
                       align="right"
                     />
-                    <TableHead className="text-right">
+                    <TableHead
+                      className="cursor-pointer hover:bg-muted/50 transition-colors text-right"
+                      onClick={() => handleSort("subscriber_ratio")}
+                    >
                       <div className="flex items-center justify-end gap-1">
                         구독자대비
+                        <span className="flex flex-col">
+                          <ChevronUp className={`h-3 w-3 -mb-1 ${sortBy === "subscriber_ratio" && sortOrder === "asc" ? "text-primary" : "text-muted-foreground/30"}`} />
+                          <ChevronDown className={`h-3 w-3 ${sortBy === "subscriber_ratio" && sortOrder === "desc" ? "text-primary" : "text-muted-foreground/30"}`} />
+                        </span>
                         <div className="group relative">
                           <Info className="h-3 w-3 text-muted-foreground cursor-help" />
                           <div className="absolute right-0 top-5 z-50 w-48 rounded-lg border bg-popover p-2 text-xs shadow-lg opacity-0 invisible group-hover:opacity-100 group-hover:visible transition-all">
@@ -354,9 +625,16 @@ export function Videos() {
                       onSort={handleSort}
                       align="right"
                     />
-                    <TableHead className="text-center">
+                    <TableHead
+                      className="cursor-pointer hover:bg-muted/50 transition-colors text-center"
+                      onClick={() => handleSort("viral_score")}
+                    >
                       <div className="flex items-center justify-center gap-1">
                         바이럴
+                        <span className="flex flex-col">
+                          <ChevronUp className={`h-3 w-3 -mb-1 ${sortBy === "viral_score" && sortOrder === "asc" ? "text-primary" : "text-muted-foreground/30"}`} />
+                          <ChevronDown className={`h-3 w-3 ${sortBy === "viral_score" && sortOrder === "desc" ? "text-primary" : "text-muted-foreground/30"}`} />
+                        </span>
                         <div className="group relative">
                           <Info className="h-3 w-3 text-muted-foreground cursor-help" />
                           <div className="absolute left-1/2 -translate-x-1/2 top-5 z-50 w-56 rounded-lg border bg-popover p-2 text-xs shadow-lg opacity-0 invisible group-hover:opacity-100 group-hover:visible transition-all">
@@ -372,9 +650,16 @@ export function Videos() {
                         </div>
                       </div>
                     </TableHead>
-                    <TableHead className="text-center">
+                    <TableHead
+                      className="cursor-pointer hover:bg-muted/50 transition-colors text-center"
+                      onClick={() => handleSort("exposure_score")}
+                    >
                       <div className="flex items-center justify-center gap-1">
                         노출확률
+                        <span className="flex flex-col">
+                          <ChevronUp className={`h-3 w-3 -mb-1 ${sortBy === "exposure_score" && sortOrder === "asc" ? "text-primary" : "text-muted-foreground/30"}`} />
+                          <ChevronDown className={`h-3 w-3 ${sortBy === "exposure_score" && sortOrder === "desc" ? "text-primary" : "text-muted-foreground/30"}`} />
+                        </span>
                         <div className="group relative">
                           <Info className="h-3 w-3 text-muted-foreground cursor-help" />
                           <div className="absolute left-1/2 -translate-x-1/2 top-5 z-50 w-64 rounded-lg border bg-popover p-2 text-xs shadow-lg opacity-0 invisible group-hover:opacity-100 group-hover:visible transition-all">
@@ -399,7 +684,21 @@ export function Videos() {
                 </TableHeader>
                 <TableBody>
                   {videosData?.items.map((video) => (
-                    <TableRow key={video.id}>
+                    <TableRow key={video.id} className={selectedIds.has(video.id) ? "bg-orange-50" : ""}>
+                      {showManagement && (
+                        <TableCell>
+                          <button
+                            onClick={() => toggleSelect(video.id)}
+                            className="flex items-center justify-center hover:text-primary"
+                          >
+                            {selectedIds.has(video.id) ? (
+                              <CheckSquare className="h-4 w-4 text-orange-600" />
+                            ) : (
+                              <Square className="h-4 w-4" />
+                            )}
+                          </button>
+                        </TableCell>
+                      )}
                       <TableCell>
                         <div className="flex items-center gap-3">
                           <img
@@ -414,6 +713,11 @@ export function Videos() {
                       </TableCell>
                       <TableCell>
                         <span className="text-sm">{video.channel_title || "-"}</span>
+                      </TableCell>
+                      <TableCell>
+                        <span className="text-xs px-2 py-1 bg-muted rounded">
+                          {categories?.find((c) => c.id === video.category_id)?.name || "-"}
+                        </span>
                       </TableCell>
                       <TableCell className="text-right">
                         {video.subscriber_count ? (
@@ -436,6 +740,16 @@ export function Videos() {
                             </span>
                           )}
                         </div>
+                      </TableCell>
+                      <TableCell>
+                        {video.collected_at ? (
+                          <div className="flex flex-col items-center text-xs text-muted-foreground leading-tight">
+                            <span>{formatCompactDate(video.collected_at).year}</span>
+                            <span>{formatCompactDate(video.collected_at).monthDay}</span>
+                          </div>
+                        ) : (
+                          <span className="text-muted-foreground">-</span>
+                        )}
                       </TableCell>
                       <TableCell className="text-right">
                         <div className="flex items-center justify-end gap-1">

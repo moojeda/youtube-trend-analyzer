@@ -1,3 +1,14 @@
+export interface DiscoveryFilters {
+  min_subscribers?: number | null
+  max_subscribers?: number | null
+  min_views?: number | null
+  max_views?: number | null
+  min_likes?: number | null
+  min_engagement_rate?: number | null
+  max_days_old?: number | null
+  max_duration_seconds?: number | null
+}
+
 export interface Category {
   id: number
   name: string
@@ -5,6 +16,7 @@ export interface Category {
   target_channels: string[]
   is_active: boolean
   region_code: string
+  discovery_filters?: DiscoveryFilters | null
   created_at: string
   updated_at: string
 }

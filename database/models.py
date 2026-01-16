@@ -71,6 +71,8 @@ class Category(Base):
     target_channels: Mapped[List[str]] = mapped_column(JSONEncodedList, default=list)
     is_active: Mapped[bool] = mapped_column(Boolean, default=True)
     region_code: Mapped[str] = mapped_column(String(2), default="KR")  # ISO 3166-1 alpha-2
+    # Discovery filters for targeted video collection
+    discovery_filters: Mapped[Optional[dict]] = mapped_column(JSONEncodedDict, nullable=True)
     created_at: Mapped[datetime] = mapped_column(
         DateTime, server_default=func.now()
     )
