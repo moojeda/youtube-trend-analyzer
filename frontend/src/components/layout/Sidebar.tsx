@@ -7,6 +7,7 @@ import {
   Lightbulb,
   Settings,
   TrendingUp,
+  TreePine,
   ChevronLeft,
   ChevronRight,
 } from "lucide-react"
@@ -17,6 +18,7 @@ const navigation = [
   { name: "트렌드 영상", href: "/videos", icon: Video },
   { name: "영상 발굴", href: "/categories", icon: Search },
   { name: "AI 아이디어", href: "/ideas", icon: Lightbulb },
+  { name: "니치 탐색", href: "/niches", icon: TreePine },
 ]
 
 export function Sidebar() {

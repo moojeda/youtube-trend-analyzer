@@ -83,7 +83,8 @@ youtube-trend-analyzer/
 │   ├── seed_categories.py
 │   ├── collect_now.py
 │   ├── add_discovery_filters.py  # DB 마이그레이션
-│   └── calculate_scores.py       # 기존 영상 스코어 일괄 계산
+│   ├── calculate_scores.py       # 기존 영상 스코어 일괄 계산
+│   └── add_niche_fields.py       # 니치 필드 마이그레이션
 ├── main.py              # 백엔드 엔트리포인트
 └── youtube_trends.db    # SQLite 데이터베이스
 ```
@@ -132,6 +133,7 @@ npm run dev   # 포트 5173
 - 수집된 YouTube Shorts 영상
 - viral_score, viral_grade 자동 계산 (수집 시점에 계산)
 - exposure_score: 구독자 대비 노출 점수
+- **niche_format, niche_topic, niche_target**: AI 분류 태그
 - 관계: Category, Channel, VideoSnapshot
 
 ### VideoSnapshot
@@ -200,6 +202,13 @@ viral_score = (views_per_hour × 0.40)
 ### Webhooks
 - `POST /api/v1/webhooks/collect` - 수동 수집 트리거
 
+### Niches (니치 탐색)
+- `GET /api/v1/niches/stats` - 니치별 통계
+- `GET /api/v1/niches/tree` - 니치 트리 (형식 > 주제 > 타겟)
+- `GET /api/v1/niches/status` - 태깅 현황
+- `POST /api/v1/niches/tag` - AI 태깅 실행
+- `GET /api/v1/niches/blue-ocean` - 블루오션 니치 추천
+
 ## Frontend Pages
 
 | 페이지 | 경로 | 설명 |
@@ -208,6 +217,7 @@ viral_score = (views_per_hour × 0.40)
 | Videos | `/videos` | 영상 목록, 카테고리 버튼 필터, 정렬 |
 | Categories | `/categories` | 카테고리 관리, 수집 트리거 |
 | Ideas | `/ideas` | AI 생성 콘텐츠 아이디어 |
+| **Niches** | `/niches` | **니치 탐색, 블루오션 발견, AI 태깅** |
 | Settings | `/settings` | 설정 |
 
 ## Scheduler Jobs

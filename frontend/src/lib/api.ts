@@ -112,4 +112,102 @@ export const deleteVideosByCondition = async (request: DeleteByConditionRequest)
   return data
 }
 
+// Niche APIs
+export interface NicheItem {
+  format: string
+  topic: string
+  target: string
+  niche_key: string
+  video_count: number
+  avg_views: number
+  avg_viral_score: number
+  small_channel_success_rate: number
+  blue_ocean_score: number
+}
+
+export interface NicheStats {
+  total_tagged: number
+  total_niches: number
+  niches: NicheItem[]
+}
+
+export interface NicheTree {
+  total_tagged: number
+  total_niches: number
+  tree: Record<string, {
+    video_count: number
+    topics: Record<string, {
+      video_count: number
+      targets: Record<string, {
+        video_count: number
+        avg_views: number
+        small_channel_success_rate: number
+        blue_ocean_score: number
+      }>
+    }>
+  }>
+}
+
+export interface TaggingStatus {
+  total_videos: number
+  tagged_videos: number
+  untagged_videos: number
+  tag_coverage: number
+}
+
+export interface TaggingResult {
+  video_id: string
+  format?: string
+  topic?: string
+  target?: string
+  confidence?: number
+  reason?: string
+}
+
+export interface TaggingResponse {
+  tagged_count: number
+  results: TaggingResult[]
+}
+
+export interface TagOptions {
+  formats: string[]
+  topics: string[]
+  targets: string[]
+}
+
+export const getNicheStats = async (): Promise<NicheStats> => {
+  const { data } = await api.get<NicheStats>("/niches/stats")
+  return data
+}
+
+export const getNicheTree = async (): Promise<NicheTree> => {
+  const { data } = await api.get<NicheTree>("/niches/tree")
+  return data
+}
+
+export const getTaggingStatus = async (): Promise<TaggingStatus> => {
+  const { data } = await api.get<TaggingStatus>("/niches/status")
+  return data
+}
+
+export const tagVideos = async (videoIds?: string[], limit: number = 50): Promise<TaggingResponse> => {
+  const { data } = await api.post<TaggingResponse>("/niches/tag", {
+    video_ids: videoIds,
+    limit,
+  })
+  return data
+}
+
+export const getTagOptions = async (): Promise<TagOptions> => {
+  const { data } = await api.get<TagOptions>("/niches/options")
+  return data
+}
+
+export const getBlueOceanNiches = async (limit: number = 10, minVideos: number = 3): Promise<{ count: number; niches: NicheItem[] }> => {
+  const { data } = await api.get("/niches/blue-ocean", {
+    params: { limit, min_videos: minVideos },
+  })
+  return data
+}
+
 export default api

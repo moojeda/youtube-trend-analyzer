@@ -4,7 +4,7 @@ from datetime import datetime
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
-from api.routes import trends, ideas, webhooks, categories, videos
+from api.routes import trends, ideas, webhooks, categories, videos, niches
 from config.settings import settings
 from scheduler.jobs import setup_scheduler, shutdown_scheduler
 import structlog
@@ -44,6 +44,7 @@ app.include_router(trends.router, prefix="/api/v1", tags=["Trends"])
 app.include_router(videos.router, prefix="/api/v1", tags=["Videos"])
 app.include_router(ideas.router, prefix="/api/v1", tags=["Ideas"])
 app.include_router(webhooks.router, prefix="/api/v1", tags=["Webhooks"])
+app.include_router(niches.router, prefix="/api/v1/niches", tags=["Niches"])
 
 
 @app.get("/api/v1/health", tags=["Health"])

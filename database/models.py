@@ -153,6 +153,12 @@ class Video(Base):
     exposure_score: Mapped[Optional[float]] = mapped_column(Float, nullable=True)  # 노출확률 점수
     exposure_grade: Mapped[Optional[str]] = mapped_column(String(1), nullable=True)  # S/A/B/C/D
 
+    # Niche tagging fields
+    niche_format: Mapped[Optional[str]] = mapped_column(String(50), nullable=True)  # 썰, 정보, 리뷰, 브이로그...
+    niche_topic: Mapped[Optional[str]] = mapped_column(String(50), nullable=True)   # 연애, 재테크, 건강, IT...
+    niche_target: Mapped[Optional[str]] = mapped_column(String(50), nullable=True)  # MZ, 시니어, 주부, 직장인...
+    niche_tagged_at: Mapped[Optional[datetime]] = mapped_column(DateTime, nullable=True)
+
     # Relationships
     category: Mapped[Optional["Category"]] = relationship("Category", back_populates="videos")
     channel: Mapped[Optional["Channel"]] = relationship("Channel", back_populates="videos")

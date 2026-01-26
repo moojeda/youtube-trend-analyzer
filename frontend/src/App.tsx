@@ -5,6 +5,7 @@ import { Dashboard } from "@/pages/Dashboard"
 import { Videos } from "@/pages/Videos"
 import { Categories } from "@/pages/Categories"
 import { Ideas } from "@/pages/Ideas"
+import { Niches } from "@/pages/Niches"
 import { Settings } from "@/pages/Settings"
 
 const queryClient = new QueryClient({
@@ -26,6 +27,7 @@ function App() {
             <Route path="videos" element={<Videos />} />
             <Route path="categories" element={<Categories />} />
             <Route path="ideas" element={<Ideas />} />
+            <Route path="niches" element={<Niches />} />
             <Route path="settings" element={<Settings />} />
           </Route>
         </Routes>
