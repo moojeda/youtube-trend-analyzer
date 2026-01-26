@@ -13,7 +13,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table"
-import { getCategories, getVideos, deleteAllVideos, deleteVideosByCategory, deleteVideosByIds, deleteVideosByCondition, type DeleteByConditionRequest } from "@/lib/api"
+import { getCategories, getVideos, getStats, deleteAllVideos, deleteVideosByCategory, deleteVideosByIds, deleteVideosByCondition, type DeleteByConditionRequest } from "@/lib/api"
 import { formatNumber, formatRelativeDate, formatCompactDate } from "@/lib/utils"
 
 type SortField = "view_count" | "like_count" | "comment_count" | "viral_score" | "exposure_score" | "collected_at" | "published_at" | "subscriber_count" | "subscriber_ratio"
@@ -84,6 +84,15 @@ export function Videos() {
     queryKey: ["categories"],
     queryFn: getCategories,
   })
+
+  const { data: stats } = useQuery({
+    queryKey: ["stats"],
+    queryFn: getStats,
+  })
+
+  const getCategoryVideoCount = (categoryId: number) => {
+    return stats?.category_stats?.find((s) => s.category_id === categoryId)?.count ?? 0
+  }
 
   // 삭제 뮤테이션
   const deleteMutation = useMutation({
@@ -197,11 +206,6 @@ export function Videos() {
     }
   }
 
-  const categoryOptions = [
-    { value: "", label: "전체 카테고리" },
-    ...(categories?.map((c) => ({ value: c.id, label: c.name })) ?? []),
-  ]
-
   const gradeOptions = [
     { value: "", label: "전체 등급" },
     { value: "S", label: "S등급" },
@@ -303,6 +307,77 @@ export function Videos() {
           영상 관리
         </Button>
       </div>
+
+      {/* 카테고리 선택 */}
+      <Card>
+        <CardHeader className="pb-3">
+          <CardTitle className="text-lg">카테고리 선택</CardTitle>
+        </CardHeader>
+        <CardContent>
+          <div className="flex flex-wrap gap-2">
+            <button
+              onClick={() => {
+                setCategoryId(undefined)
+                setPage(1)
+              }}
+              className={`
+                px-4 py-2 rounded-full text-sm font-medium transition-all
+                flex items-center gap-2
+                ${
+                  categoryId === undefined
+                    ? "bg-primary text-primary-foreground shadow-md"
+                    : "bg-muted hover:bg-muted/80 text-muted-foreground"
+                }
+              `}
+            >
+              전체
+              <span
+                className={`text-xs px-1.5 py-0.5 rounded-full ${
+                  categoryId === undefined
+                    ? "bg-primary-foreground/20 text-primary-foreground"
+                    : "bg-background"
+                }`}
+              >
+                {stats?.total_videos ?? 0}
+              </span>
+            </button>
+            {categories?.map((category) => {
+              const videoCount = getCategoryVideoCount(category.id)
+              const isSelected = categoryId === category.id
+
+              return (
+                <button
+                  key={category.id}
+                  onClick={() => {
+                    setCategoryId(category.id)
+                    setPage(1)
+                  }}
+                  className={`
+                    px-4 py-2 rounded-full text-sm font-medium transition-all
+                    flex items-center gap-2
+                    ${
+                      isSelected
+                        ? "bg-primary text-primary-foreground shadow-md"
+                        : "bg-muted hover:bg-muted/80 text-muted-foreground"
+                    }
+                  `}
+                >
+                  {category.name}
+                  <span
+                    className={`text-xs px-1.5 py-0.5 rounded-full ${
+                      isSelected
+                        ? "bg-primary-foreground/20 text-primary-foreground"
+                        : "bg-background"
+                    }`}
+                  >
+                    {videoCount}
+                  </span>
+                </button>
+              )
+            })}
+          </div>
+        </CardContent>
+      </Card>
 
       {/* 영상 관리 패널 */}
       {showManagement && (
@@ -461,17 +536,7 @@ export function Videos() {
           </div>
         </CardHeader>
         <CardContent>
-          <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-4">
-            {/* 카테고리 */}
-            <Select
-              options={categoryOptions}
-              value={categoryId ?? ""}
-              onChange={(e) => {
-                setCategoryId(e.target.value ? Number(e.target.value) : undefined)
-                setPage(1)
-              }}
-            />
-
+          <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-6 gap-4">
             {/* 바이럴 등급 */}
             <Select
               options={gradeOptions}

@@ -82,7 +82,8 @@ youtube-trend-analyzer/
 │   ├── init_db.py
 │   ├── seed_categories.py
 │   ├── collect_now.py
-│   └── add_discovery_filters.py  # DB 마이그레이션
+│   ├── add_discovery_filters.py  # DB 마이그레이션
+│   └── calculate_scores.py       # 기존 영상 스코어 일괄 계산
 ├── main.py              # 백엔드 엔트리포인트
 └── youtube_trends.db    # SQLite 데이터베이스
 ```
@@ -113,8 +114,8 @@ npm run dev   # 포트 5173
 | Swagger UI | http://localhost:8000/docs |
 | ReDoc | http://localhost:8000/redoc |
 
-**주의**: `frontend/vite.config.ts`에서 API 프록시가 `localhost:8003`으로 설정되어 있음.
-백엔드 포트와 맞추려면 `8000`으로 변경 필요.
+**주의**: `frontend/vite.config.ts`에서 API 프록시가 `localhost:8001`으로 설정되어 있음.
+백엔드 포트와 맞추려면 변경 필요.
 
 ## Database Models
 
@@ -129,7 +130,8 @@ npm run dev   # 포트 5173
 
 ### Video
 - 수집된 YouTube Shorts 영상
-- viral_score, viral_grade 계산됨
+- viral_score, viral_grade 자동 계산 (수집 시점에 계산)
+- exposure_score: 구독자 대비 노출 점수
 - 관계: Category, Channel, VideoSnapshot
 
 ### VideoSnapshot
@@ -202,8 +204,8 @@ viral_score = (views_per_hour × 0.40)
 
 | 페이지 | 경로 | 설명 |
 |--------|------|------|
-| Dashboard | `/` | 통계, 등급 분포, Top 영상 |
-| Videos | `/videos` | 영상 목록, 필터링, 정렬 |
+| Dashboard | `/` | 통계, 등급 분포, Top 영상 (카테고리 필터) |
+| Videos | `/videos` | 영상 목록, 카테고리 버튼 필터, 정렬 |
 | Categories | `/categories` | 카테고리 관리, 수집 트리거 |
 | Ideas | `/ideas` | AI 생성 콘텐츠 아이디어 |
 | Settings | `/settings` | 설정 |

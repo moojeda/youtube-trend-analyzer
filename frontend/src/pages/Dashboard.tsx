@@ -1,3 +1,4 @@
+import { useState } from "react"
 import { useQuery } from "@tanstack/react-query"
 import { TrendingUp, Video, Star, BarChart3, Info } from "lucide-react"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
@@ -73,6 +74,8 @@ function VideoCard({ video }: { video: VideoType }) {
 }
 
 export function Dashboard() {
+  const [selectedCategoryId, setSelectedCategoryId] = useState<number | undefined>()
+
   const { data: categories } = useQuery({
     queryKey: ["categories"],
     queryFn: getCategories,
@@ -84,8 +87,13 @@ export function Dashboard() {
   })
 
   const { data: topVideos } = useQuery({
-    queryKey: ["videos", "top"],
-    queryFn: () => getVideos({ sort_by: "viral_score", sort_order: "desc", size: 10 }),
+    queryKey: ["videos", "top", selectedCategoryId],
+    queryFn: () => getVideos({
+      category_id: selectedCategoryId,
+      sort_by: "viral_score",
+      sort_order: "desc",
+      size: 10
+    }),
   })
 
   const totalCategories = categories?.length ?? 0
@@ -235,8 +243,37 @@ export function Dashboard() {
 
       <Card>
         <CardHeader>
-          <CardTitle>Top 바이럴 영상</CardTitle>
-          <CardDescription>바이럴 점수 상위 영상</CardDescription>
+          <div className="flex items-center justify-between">
+            <div>
+              <CardTitle>Top 바이럴 영상</CardTitle>
+              <CardDescription>바이럴 점수 상위 영상</CardDescription>
+            </div>
+          </div>
+          <div className="flex flex-wrap gap-2 pt-2">
+            <button
+              onClick={() => setSelectedCategoryId(undefined)}
+              className={`px-3 py-1.5 text-sm rounded-full transition-colors ${
+                selectedCategoryId === undefined
+                  ? "bg-primary text-primary-foreground"
+                  : "bg-muted hover:bg-muted/80 text-muted-foreground"
+              }`}
+            >
+              전체
+            </button>
+            {categories?.map((category) => (
+              <button
+                key={category.id}
+                onClick={() => setSelectedCategoryId(category.id)}
+                className={`px-3 py-1.5 text-sm rounded-full transition-colors ${
+                  selectedCategoryId === category.id
+                    ? "bg-primary text-primary-foreground"
+                    : "bg-muted hover:bg-muted/80 text-muted-foreground"
+                }`}
+              >
+                {category.name}
+              </button>
+            ))}
+          </div>
         </CardHeader>
         <CardContent>
           {topVideos?.items && topVideos.items.length > 0 ? (

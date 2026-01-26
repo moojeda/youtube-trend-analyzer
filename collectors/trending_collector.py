@@ -6,6 +6,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from collectors.youtube_api import YouTubeAPI
 from database.repository import VideoRepository, CategoryRepository, ChannelRepository
 from database.models import Category
+from analyzers.viral_score import ViralScoreCalculator
 from config.settings import settings
 import structlog
 
@@ -92,6 +93,7 @@ class TrendingCollector:
         self.video_repo = VideoRepository(session)
         self.category_repo = CategoryRepository(session)
         self.channel_repo = ChannelRepository(session)
+        self.viral_calculator = ViralScoreCalculator(session)
 
     async def collect_trending(self, region_code: str = "KR") -> List[Dict[str, Any]]:
         """
@@ -262,7 +264,7 @@ class TrendingCollector:
         )
 
         # Save video
-        return await self.video_repo.create_or_update(
+        video = await self.video_repo.create_or_update(
             video_id=video_data["video_id"],
             youtube_channel_id=video_data["channel_id"],
             title=video_data["title"],
@@ -276,3 +278,18 @@ class TrendingCollector:
             like_count=video_data.get("like_count", 0),
             comment_count=video_data.get("comment_count", 0),
         )
+
+        # Calculate viral score and exposure score
+        try:
+            await self.viral_calculator.analyze_video(
+                video_data["video_id"],
+                subscriber_count=subscriber_count or (channel.subscriber_count if channel else None),
+            )
+        except Exception as e:
+            logger.warning(
+                "Failed to calculate viral score",
+                video_id=video_data["video_id"],
+                error=str(e),
+            )
+
+        return video
